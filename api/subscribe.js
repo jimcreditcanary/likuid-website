@@ -15,9 +15,12 @@
  *   LEAD_API_KEY                              (Veepveep CRM — required for CRM push)
  *   POSTMARK_TOKEN, POSTMARK_FROM_EMAIL       (optional — enables confirmation email)
  *   POSTMARK_FROM_NAME, POSTMARK_MESSAGE_STREAM (optional)
+ *   SENTRY_DSN                                (optional — server-side error reporting, see _sentry.js)
  *
  * Request body (JSON): { email, company, url, website(honeypot) }
  */
+
+const { withSentry, captureMessage } = require("./_sentry.js");
 
 const SITE_URL = "https://likuid.ai";
 const FROM_FALLBACK_NAME = "Likuid";
@@ -69,6 +72,7 @@ async function pushLeadToCrm({ email, name, jobTitle, company, phone, source, as
   const key = (process.env.LEAD_API_KEY || "").trim();
   if (!key) {
     console.warn("LEAD_API_KEY not set — skipping CRM lead push");
+    await captureMessage("CRM push skipped: LEAD_API_KEY not set", { level: "warning", fingerprint: ["crm-push", "no-key"] });
     return;
   }
   try {
@@ -96,9 +100,11 @@ async function pushLeadToCrm({ email, name, jobTitle, company, phone, source, as
     if (!crmRes.ok) {
       const detail = await crmRes.text().catch(() => "");
       console.error("CRM lead push failed:", crmRes.status, detail);
+      await captureMessage(`CRM push failed: HTTP ${crmRes.status}`, { tags: { status: crmRes.status, source: source || "likuid-website" }, fingerprint: ["crm-push", String(crmRes.status)], extra: { detail: String(detail).slice(0, 500) } });
     }
   } catch (err) {
     console.error("CRM lead push error:", err);
+    await captureMessage(`CRM push error: ${err && err.message}`, { fingerprint: ["crm-push", "exception"] });
   }
 }
 
@@ -135,16 +141,18 @@ async function sendConfirmation(email, company) {
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
       console.error("Postmark send failed:", res.status, detail);
+      await captureMessage(`Postmark send failed: HTTP ${res.status}`, { tags: { status: res.status, mail_tag: "likuid-lead" }, fingerprint: ["postmark", String(res.status)], extra: { detail: String(detail).slice(0, 500) } });
       return false;
     }
     return true;
   } catch (err) {
     console.error("Postmark send error:", err);
+    await captureMessage(`Postmark send error: ${err && err.message}`, { fingerprint: ["postmark", "exception"] });
     return false;
   }
 }
 
-module.exports = async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
@@ -188,8 +196,11 @@ module.exports = async function handler(req, res) {
     res.status(200).json({ ok: true });
   } catch (err) {
     console.error("subscribe error:", err);
+    await captureMessage(`subscribe: unexpected error: ${err && err.message}`, { fingerprint: ["subscribe", "unexpected"] });
     // The lead helpers are fail-open, so reaching here is unexpected — still 200
     // so the visitor isn't blocked; the lead is logged above either way.
     res.status(200).json({ ok: true });
   }
-};
+}
+
+module.exports = withSentry(handler);
