@@ -3,8 +3,9 @@
  *
  * Handles the lead-capture form on the Likuid home page.
  *   1. Validate + honeypot.
- *   2. (Optional) email the person a branded thank-you via Postmark.
+ *   2. Rate-limit by email address and client IP (see _ratelimit.js).
  *   3. Push the lead into the Veepveep CRM.
+ *   4. (Optional) email the person a branded thank-you via Postmark.
  *
  * Unlike the Credit Canary equivalents, the Postmark step here is fail-open:
  * if Postmark isn't configured the confirmation email is simply skipped and we
@@ -21,6 +22,7 @@
  */
 
 const { withSentry, captureMessage } = require("./_sentry.js");
+const { clientIp, enforceSubscribeLimit } = require("./_ratelimit.js");
 
 const SITE_URL = "https://likuid.ai";
 const FROM_FALLBACK_NAME = "Likuid";
@@ -186,6 +188,13 @@ async function handler(req, res) {
 
   if (!isEmail(email)) {
     res.status(400).json({ error: "Please enter a valid email address." });
+    return;
+  }
+
+  const limit = await enforceSubscribeLimit({ ip: clientIp(req), email });
+  if (!limit.ok) {
+    if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(limit.retryAfterSec || 60));
+    res.status(429).json({ error: "Too many requests. Please wait a few minutes and try again, or email hello@likuid.ai." });
     return;
   }
 
