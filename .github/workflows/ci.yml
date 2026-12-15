@@ -1,0 +1,34 @@
+# Runs the repo's node:test files. There is no package.json on purpose
+# (api/_sentry.js): a manifest would make Vercel install and might change
+# how this static site is detected. If a later change adds a lockfile,
+# install it first so tests can require those packages.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Install dependencies when a lockfile is present
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          fi
+      # `node --test test/` does not discover this folder on Node 22
+      # (it tries to load a module named "test"). Pass the files directly.
+      - name: Run tests
+        run: node --test ./test/*.test.js
