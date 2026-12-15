@@ -1,0 +1,9 @@
+# outputDirectory is the repo root, so Vercel would otherwise upload
+# these alongside the site. They are not pages.
+# dist/ is the live stylesheet (/dist/app.css on every page) and is
+# intentionally not listed. api/ is the serverless functions.
+
+/test/
+/.claude/
+/.github/
+/node_modules/
