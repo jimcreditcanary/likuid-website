@@ -108,6 +108,15 @@
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (res.ok) {
+          try {
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({
+              event: 'generate_lead',
+              lead_type: form.getAttribute('data-source') || 'likuid-website',
+              form_asset: form.getAttribute('data-asset') || 'Website enquiry',
+              form_location: window.location.pathname
+            });
+          } catch (e) {}
           if (msg) msg.textContent = '';
           form.reset();
           if (success) { form.classList.add('hidden'); success.classList.remove('hidden'); success.scrollIntoView({ block: 'nearest' }); }
