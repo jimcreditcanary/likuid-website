@@ -1,12 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google Tag Manager -->
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P89X232H"></script>
+  <!-- Google Tag Manager: the container is fetched after the window load
+       event (when the browser is idle) so it stays off the critical path and
+       doesn't compete with first paint. dataLayer pushes made before it arrives
+       (including the gtm.js start event below) are queued and processed then. -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
+    dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+    (function (w, d) {
+      function load() {
+        var j = d.createElement('script');
+        j.async = true;
+        j.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-P89X232H';
+        d.head.appendChild(j);
+      }
+      function whenIdle() {
+        if ('requestIdleCallback' in w) w.requestIdleCallback(load, { timeout: 2000 });
+        else setTimeout(load, 1);
+      }
+      if (d.readyState === 'complete') whenIdle();
+      else w.addEventListener('load', whenIdle, { once: true });
+    })(window, document);
   </script>
   <!-- End Google Tag Manager -->
   <meta charset="UTF-8" />
