@@ -3,7 +3,12 @@
   // ---- Header strengthens on scroll ----
   var header = document.querySelector('header');
   if (header) {
-    var onScroll = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
+    // Reading scrollY forces a synchronous layout. Batch it into the next
+    // animation frame (at most once per frame) instead of reading it while the
+    // parser has just built the page and on every raw scroll event.
+    var ticking = false;
+    var update = function () { ticking = false; header.classList.toggle('scrolled', window.scrollY > 8); };
+    var onScroll = function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
   }
